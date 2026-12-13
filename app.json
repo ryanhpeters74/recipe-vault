@@ -1,0 +1,75 @@
+{
+  "expo": {
+    "name": "Hubertech RecipeVault",
+    "slug": "hubertech-recipevault",
+    "scheme": "recipevault",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.hubertech.recipevault",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "RecipeVault uses the camera to photograph handwritten recipe cards and notebook pages so they can be digitized into your cookbook.",
+        "NSPhotoLibraryUsageDescription": "RecipeVault lets you choose existing photos of handwritten recipes from your library to digitize them.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.hubertech.recipevault",
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#1B2347",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "RecipeVault uses the camera to photograph handwritten recipe cards and notebook pages so they can be digitized into your cookbook.",
+          "recordAudioAndroid": false,
+          "microphonePermission": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "RecipeVault lets you choose existing photos of handwritten recipes from your library to digitize them.",
+          "cameraPermission": "RecipeVault uses the camera to photograph handwritten recipe cards and notebook pages so they can be digitized into your cookbook.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-sqlite",
+        {
+          "enableFTS": true
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      "expo-sharing"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
