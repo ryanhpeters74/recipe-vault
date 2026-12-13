@@ -1,0 +1,159 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { deleteScanFiles, uriOf } from '@/capture/storage';
+import { Button } from '@/components/Button';
+import { RecipeStateView } from '@/components/StateView';
+import { useDatabase } from '@/db/DatabaseProvider';
+import { deleteRecipe } from '@/db/recipesRepo';
+import type { Recipe } from '@/db/types';
+import { useRecipe } from '@/db/useRecipe';
+import { useTheme } from '@/theme/useTheme';
+
+/** Read-only recipe view. Cook Mode, serving multiplier and export arrive in Phase 4. */
+export default function RecipeScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const state = useRecipe(id);
+  if (state.status !== 'ready') return <RecipeStateView state={state} />;
+  return <RecipeDetail recipe={state.recipe} />;
+}
+
+function RecipeDetail({ recipe }: { recipe: Recipe }) {
+  const { colors } = useTheme();
+  const db = useDatabase();
+  const openIssues =
+    recipe.ingredients.filter((i) => !i.verified && i.confidence !== 'high').length +
+    recipe.steps.filter((s) => !s.verified && s.confidence !== 'high').length +
+    recipe.uncertainSpans.filter((u) => !u.resolved).length;
+
+  const confirmDelete = () =>
+    Alert.alert('Delete this recipe?', `“${recipe.title}” and its scans will be permanently deleted.`, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            const { imagePaths } = await deleteRecipe(db, recipe.id);
+            try {
+              deleteScanFiles(imagePaths);
+            } catch (e) {
+              console.warn('Recipe deleted but some scan files remain', e);
+            }
+            router.back();
+          } catch (e) {
+            Alert.alert('Could not delete', e instanceof Error ? e.message : String(e));
+          }
+        },
+      },
+    ]);
+
+  const meta = [
+    recipe.servings ? `Serves ${recipe.servings}` : null,
+    recipe.prepTimeMinutes !== null ? `Prep ${recipe.prepTimeMinutes} min` : null,
+    recipe.cookTimeMinutes !== null ? `Cook ${recipe.cookTimeMinutes} min` : null,
+  ].filter(Boolean);
+
+  return (
+    <>
+      <Stack.Screen options={{ title: recipe.title }} />
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+        <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
+          {recipe.title}
+        </Text>
+        {recipe.sourceAttribution ? (
+          <Text style={[styles.byline, { color: colors.textMuted }]}>{recipe.sourceAttribution}</Text>
+        ) : null}
+        {meta.length > 0 ? <Text style={{ color: colors.textMuted }}>{meta.join(' · ')}</Text> : null}
+        {recipe.tags.length > 0 ? (
+          <View style={styles.tags}>
+            {recipe.tags.map((t) => (
+              <Text key={t} style={[styles.tag, { backgroundColor: colors.surface, color: colors.accent, borderColor: colors.border }]}>
+                {t}
+              </Text>
+            ))}
+          </View>
+        ) : null}
+
+        {openIssues > 0 ? (
+          <View style={[styles.banner, { backgroundColor: colors.confidenceMediumBg }]}>
+            <Text style={{ color: colors.text, fontWeight: '600' }}>
+              {openIssues} item{openIssues === 1 ? '' : 's'} still need checking against the scan.
+            </Text>
+          </View>
+        ) : null}
+
+        <Button
+          label={openIssues > 0 ? 'Verify against scan' : 'Edit'}
+          onPress={() => router.push({ pathname: '/recipe/[id]/verify', params: { id: String(recipe.id) } })}
+        />
+
+        {recipe.images.length > 0 ? (
+          <ScrollView horizontal contentContainerStyle={styles.scans} showsHorizontalScrollIndicator={false}>
+            {recipe.images.map((img, i) => (
+              <Pressable
+                key={img.id}
+                onPress={() => router.push({ pathname: '/recipe/[id]/verify', params: { id: String(recipe.id) } })}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`Scan page ${i + 1}. Opens the verification view.`}
+              >
+                <Image source={{ uri: uriOf(img.processedPath) }} style={[styles.scan, { borderColor: colors.border }]} resizeMode="cover" />
+              </Pressable>
+            ))}
+          </ScrollView>
+        ) : null}
+
+        <Text style={[styles.section, { color: colors.text }]} accessibilityRole="header">
+          Ingredients
+        </Text>
+        {recipe.ingredients.length === 0 ? <Text style={{ color: colors.textMuted }}>None</Text> : null}
+        {recipe.ingredients.map((i) => (
+          <Text key={i.id} style={[styles.body, { color: colors.text }]}>
+            •{' '}
+            {[i.quantity, i.unit, i.item].filter(Boolean).join(' ')}
+            {i.notes ? <Text style={{ color: colors.textMuted }}>, {i.notes}</Text> : null}
+          </Text>
+        ))}
+
+        <Text style={[styles.section, { color: colors.text }]} accessibilityRole="header">
+          Steps
+        </Text>
+        {recipe.steps.length === 0 ? <Text style={{ color: colors.textMuted }}>None</Text> : null}
+        {recipe.steps.map((s) => (
+          <Text key={s.id} style={[styles.body, { color: colors.text }]}>
+            {s.order}. {s.instruction}
+          </Text>
+        ))}
+
+        {recipe.marginNotes.length > 0 ? (
+          <>
+            <Text style={[styles.section, { color: colors.text }]} accessibilityRole="header">
+              Margin notes
+            </Text>
+            {recipe.marginNotes.map((n, i) => (
+              <Text key={i} style={[styles.body, styles.note, { color: colors.text }]}>
+                “{n}”
+              </Text>
+            ))}
+          </>
+        ) : null}
+
+        <Button variant="danger" label="Delete recipe" onPress={confirmDelete} style={styles.delete} />
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 10, paddingBottom: 48 },
+  title: { fontSize: 26, fontWeight: '700' },
+  byline: { fontSize: 15, fontStyle: 'italic' },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tag: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  banner: { borderRadius: 10, padding: 10 },
+  scans: { gap: 10, paddingVertical: 4 },
+  scan: { width: 110, height: 140, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, backgroundColor: '#000' },
+  section: { fontSize: 19, fontWeight: '700', marginTop: 12 },
+  body: { fontSize: 17, lineHeight: 25 },
+  note: { fontStyle: 'italic' },
+  delete: { marginTop: 24 },
+});

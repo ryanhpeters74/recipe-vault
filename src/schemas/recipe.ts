@@ -55,17 +55,29 @@ export type RecipeInput = z.infer<typeof RecipeInputSchema>;
 
 export const RotationSchema = z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]);
 
-export const CropRectSchema = z.strictObject({
-  originX: z.number().int().nonnegative(),
-  originY: z.number().int().nonnegative(),
-  width: z.number().int().positive(),
-  height: z.number().int().positive(),
-});
+/**
+ * Crop as fractions (0–1) of the ROTATED original image, so it is independent of resolution.
+ * processed = crop(rotate(original, rotation), crop).
+ */
+const EPS = 1e-9;
+const fraction = z.number().min(0).max(1);
+export const CropRectSchema = z
+  .strictObject({
+    x: fraction,
+    y: fraction,
+    width: z.number().gt(0).max(1),
+    height: z.number().gt(0).max(1),
+  })
+  .refine((r) => r.x + r.width <= 1 + EPS && r.y + r.height <= 1 + EPS, 'crop must lie inside the image');
+
+const relativePath = notBlank.refine((p) => !/^(file:|\/|[A-Za-z]:)/.test(p), 'must be a relative path');
 
 export const ImageInputSchema = z.strictObject({
-  /** Relative to the app document directory: the iOS container path changes between installs. */
-  originalPath: notBlank.refine((p) => !/^(file:|\/|[A-Za-z]:)/.test(p), 'must be a relative path'),
-  processedPath: notBlank.refine((p) => !/^(file:|\/|[A-Za-z]:)/.test(p), 'must be a relative path'),
+  /** Untouched capture. Relative to the app document directory: the iOS container path changes between installs. */
+  originalPath: relativePath,
+  /** Rotated + cropped image, the one shown for verification and sent to the vision model. */
+  processedPath: relativePath,
+  /** Pixel size of the processed image. */
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   rotation: RotationSchema,

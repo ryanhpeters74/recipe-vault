@@ -32,6 +32,9 @@ Run lint and typecheck before declaring any task done.
 - All DB access goes through the `SqlDriver` in `src/db/driver.ts`. Never call expo-sqlite directly, and never use `withExclusiveTransactionAsync` (it runs on a second connection where foreign keys are off).
 - Vision payloads must pass `RecipeExtractionSchema` (Zod, strict). Never strip, coerce or default fields. Failures are typed errors, and the raw response is kept in `extraction_runs`.
 - API keys and proxy tokens live only in expo-secure-store (`src/vision/credentials.ts`), never in SQLite or exports.
+- Gestures use the react-native-gesture-handler 3 hook API (`usePanGesture`, `usePinchGesture`, `GestureDetector`) with `'worklet'` callbacks and `scheduleOnRN` from react-native-worklets. Do not use the legacy `Gesture.*` builders.
+- Scans: the original capture is never modified. `processed = crop(rotate(original, rotation), crop)`, where crop is in fractions (0–1) of the rotated image. Stored paths are relative (`src/lib/scanPaths.ts`).
+- Keep logic pure and tested (`src/capture/geometry.ts`, `src/capture/session.ts`, `src/verify/draft.ts`); screens only wire it to I/O.
 - `better-sqlite3` is a devDependency for Node tests only. Never import it from `src/` or `app/`.
 - Run `npm test` and `npm run typecheck` before declaring a task done.
 - Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.

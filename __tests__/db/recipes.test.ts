@@ -34,7 +34,7 @@ describe('recipes repository', () => {
   describe('create + read', () => {
     it('round-trips every field, preserving list order', async () => {
       const input = sampleRecipe();
-      const created = await createRecipe(db, input, [page(1), page(2, { rotation: 90, crop: { originX: 10, originY: 20, width: 300, height: 400 } })]);
+      const created = await createRecipe(db, input, [page(1), page(2, { rotation: 90, crop: { x: 0.1, y: 0.2, width: 0.5, height: 0.4 } })]);
 
       expect(created.id).toBeGreaterThan(0);
       expect(created.uuid).toMatch(/^[0-9a-f-]{36}$/);
@@ -61,7 +61,7 @@ describe('recipes repository', () => {
       expect(created.tags).toEqual(['Baking', 'Dessert']);
       expect(created.images.map((i) => [i.pageIndex, i.processedPath, i.rotation, i.crop])).toEqual([
         [0, 'scans/r1/page-1.jpg', 0, null],
-        [1, 'scans/r1/page-2.jpg', 90, { originX: 10, originY: 20, width: 300, height: 400 }],
+        [1, 'scans/r1/page-2.jpg', 90, { x: 0.1, y: 0.2, width: 0.5, height: 0.4 }],
       ]);
 
       expect(await getRecipe(db, created.id)).toEqual(created);
