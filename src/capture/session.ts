@@ -1,3 +1,4 @@
+import type { RecipeExtraction } from '@/schemas/extraction';
 import { rectsEqual, type NRect, type Rotation } from './geometry';
 
 /**
@@ -31,10 +32,20 @@ export interface CapturePage {
   processed: ProcessedImage | null;
 }
 
+export interface SessionExtraction {
+  data: RecipeExtraction;
+  /** pagesKey() of the pages it was extracted from; any page change makes it stale. */
+  pagesKey: string;
+}
+
 export interface CaptureSession {
   /** Folder under scans/ holding this capture's files. */
   draftId: string;
   pages: CapturePage[];
+  /** Latest successful AI extraction, if any. */
+  extraction: SessionExtraction | null;
+  /** Every extraction attempt recorded for this capture (extraction_runs ids), in order. */
+  runIds: number[];
 }
 
 export type CaptureAction =
@@ -43,6 +54,8 @@ export type CaptureAction =
   | { type: 'move'; id: string; delta: -1 | 1 }
   | { type: 'edit'; id: string; rotation: Rotation; crop: NRect | null }
   | { type: 'processed'; id: string; processed: ProcessedImage }
+  | { type: 'extracted'; runId: number; data: RecipeExtraction; pagesKey: string }
+  | { type: 'extractionFailed'; runId: number }
   | { type: 'reset'; draftId: string };
 
 export class CaptureSessionError extends Error {
@@ -53,7 +66,7 @@ export class CaptureSessionError extends Error {
 }
 
 export function createSession(draftId: string): CaptureSession {
-  return { draftId, pages: [] };
+  return { draftId, pages: [], extraction: null, runIds: [] };
 }
 
 function indexOrThrow(s: CaptureSession, id: string): number {
@@ -94,9 +107,29 @@ export function captureReducer(state: CaptureSession, action: CaptureAction): Ca
       pages[i] = { ...pages[i]!, processed: action.processed };
       return { ...state, pages };
     }
+    case 'extracted':
+      return {
+        ...state,
+        extraction: { data: action.data, pagesKey: action.pagesKey },
+        runIds: [...state.runIds, action.runId],
+      };
+    case 'extractionFailed':
+      return { ...state, runIds: [...state.runIds, action.runId] };
     case 'reset':
       return createSession(action.draftId);
   }
+}
+
+/** Identifies the exact processed images of a session, in order. */
+export function pagesKey(session: CaptureSession): string {
+  return session.pages.map((p) => (p.processed && isProcessedCurrent(p) ? p.processed.path : `!${p.id}`)).join('|');
+}
+
+/** The extraction, only if it was made from exactly the pages as they are now. */
+export function currentExtraction(session: CaptureSession): RecipeExtraction | null {
+  const x = session.extraction;
+  if (!x || session.pages.length === 0 || !session.pages.every(isProcessedCurrent)) return null;
+  return x.pagesKey === pagesKey(session) ? x.data : null;
 }
 
 /** True if the page's processed image matches its current rotation and crop. */

@@ -21,17 +21,18 @@ const BM25 = 'bm25(recipes_fts, 10.0, 4.0, 1.0, 2.0, 3.0)';
 export async function searchRecipes(
   ex: SqlExecutor,
   text: string,
-  { limit = 50 }: { limit?: number } = {},
+  { limit = 50, tagId }: { limit?: number; tagId?: number } = {},
 ): Promise<RecipeSummary[]> {
   const query = buildFtsQuery(text);
   if (query === null) return [];
+  const tagFilter = tagId === undefined ? '' : 'AND r.id IN (SELECT recipe_id FROM recipe_tags WHERE tag_id = ?)';
   const rows = await ex.all<RecipeRow>(
     `SELECT r.* FROM recipes_fts
      JOIN recipes r ON r.id = recipes_fts.rowid
-     WHERE recipes_fts MATCH ?
+     WHERE recipes_fts MATCH ? ${tagFilter}
      ORDER BY ${BM25}, r.id
      LIMIT ?`,
-    [query, limit],
+    tagId === undefined ? [query, limit] : [query, tagId, limit],
   );
   return rows.map(toRecipeSummary);
 }

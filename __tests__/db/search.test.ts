@@ -134,4 +134,13 @@ describe('searchRecipes (FTS5)', () => {
     for (let i = 0; i < 5; i++) await createRecipe(db, sampleRecipe({ title: `Soup ${i}`, tags: [] }));
     expect(await searchRecipes(db, 'soup', { limit: 3 })).toHaveLength(3);
   });
+
+  it('filters by tag when one is given', async () => {
+    await createRecipe(db, sampleRecipe({ title: 'Apple Soup', tags: ['Soup'] }));
+    const all = await searchRecipes(db, 'apple');
+    expect(all.length).toBeGreaterThanOrEqual(2);
+    const tag = await db.get<{ id: number }>("SELECT id FROM tags WHERE name = 'Soup'");
+    const filtered = await searchRecipes(db, 'apple', { tagId: tag!.id });
+    expect(filtered.map((r) => r.title)).toEqual(['Apple Soup']);
+  });
 });

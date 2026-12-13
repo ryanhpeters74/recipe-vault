@@ -134,6 +134,7 @@ export async function createRecipe(
   db: SqlDriver,
   input: RecipeInput,
   images: readonly ImageInput[] = [],
+  { extractionRunIds = [] }: { extractionRunIds?: readonly number[] } = {},
 ): Promise<Recipe> {
   const valid = parseOrThrow('recipe', RecipeInputSchema, input);
   return db.transaction(async (tx) => {
@@ -153,6 +154,11 @@ export async function createRecipe(
     );
     await writeChildren(tx, id, valid);
     await replaceImages(tx, id, images);
+    for (const runId of extractionRunIds) {
+      // Same transaction: the recipe and the record of how it was extracted land together.
+      const r = await tx.run('UPDATE extraction_runs SET recipe_id = ? WHERE id = ? AND recipe_id IS NULL', [id, runId]);
+      if (r.changes === 0) throw new NotFoundError('unattached extraction run', runId);
+    }
     return loadOrThrow(tx, id);
   });
 }

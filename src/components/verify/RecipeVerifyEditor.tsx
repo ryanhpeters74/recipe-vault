@@ -62,7 +62,7 @@ export function RecipeVerifyEditor({ initialDraft, pages, saveLabel, onSave, onS
 
   // Unsaved-changes guard. After a successful save, leaving is allowed without asking.
   const allowLeaveRef = useRef(false);
-  const initialJson = useRef(JSON.stringify(initialDraft)).current;
+  const [initialJson] = useState(() => JSON.stringify(initialDraft));
   const dirty = useMemo(
     () => JSON.stringify(draft) !== initialJson || tagText !== initialDraft.tags.join(', '),
     [draft, initialJson, tagText, initialDraft.tags],

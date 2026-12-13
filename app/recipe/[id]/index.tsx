@@ -1,15 +1,18 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { deleteScanFiles, uriOf } from '@/capture/storage';
 import { Button } from '@/components/Button';
+import { MultiplierPicker, ScaledIngredients } from '@/components/ScaledIngredients';
 import { RecipeStateView } from '@/components/StateView';
 import { useDatabase } from '@/db/DatabaseProvider';
 import { deleteRecipe } from '@/db/recipesRepo';
 import type { Recipe } from '@/db/types';
 import { useRecipe } from '@/db/useRecipe';
+import { scaleServings, type Multiplier } from '@/lib/quantity';
 import { useTheme } from '@/theme/useTheme';
 
-/** Read-only recipe view. Cook Mode, serving multiplier and export arrive in Phase 4. */
+/** Read-only recipe view with serving multiplier, Cook Mode and export. */
 export default function RecipeScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const state = useRecipe(id);
@@ -20,6 +23,7 @@ export default function RecipeScreen() {
 function RecipeDetail({ recipe }: { recipe: Recipe }) {
   const { colors } = useTheme();
   const db = useDatabase();
+  const [factor, setFactor] = useState<Multiplier>(1);
   const openIssues =
     recipe.ingredients.filter((i) => !i.verified && i.confidence !== 'high').length +
     recipe.steps.filter((s) => !s.verified && s.confidence !== 'high').length +
@@ -102,17 +106,32 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
           </ScrollView>
         ) : null}
 
+        <View style={styles.actions}>
+          <Button
+            label="Cook Mode"
+            onPress={() => router.push({ pathname: '/recipe/[id]/cook', params: { id: String(recipe.id), x: String(factor) } })}
+            style={styles.flex}
+          />
+          <Button
+            variant="secondary"
+            label="Export…"
+            onPress={() => router.push({ pathname: '/export', params: { recipeId: String(recipe.id) } })}
+            style={styles.flex}
+          />
+        </View>
+
         <Text style={[styles.section, { color: colors.text }]} accessibilityRole="header">
           Ingredients
         </Text>
-        {recipe.ingredients.length === 0 ? <Text style={{ color: colors.textMuted }}>None</Text> : null}
-        {recipe.ingredients.map((i) => (
-          <Text key={i.id} style={[styles.body, { color: colors.text }]}>
-            •{' '}
-            {[i.quantity, i.unit, i.item].filter(Boolean).join(' ')}
-            {i.notes ? <Text style={{ color: colors.textMuted }}>, {i.notes}</Text> : null}
+        <MultiplierPicker value={factor} onChange={setFactor} />
+        {factor !== 1 && recipe.servings ? (
+          <Text style={{ color: colors.textMuted }}>
+            {scaleServings(recipe.servings, factor).scaled
+              ? `Now serves ${scaleServings(recipe.servings, factor).text} (originally ${recipe.servings})`
+              : `Originally: ${recipe.servings}`}
           </Text>
-        ))}
+        ) : null}
+        <ScaledIngredients ingredients={recipe.ingredients} factor={factor} />
 
         <Text style={[styles.section, { color: colors.text }]} accessibilityRole="header">
           Steps
@@ -156,4 +175,6 @@ const styles = StyleSheet.create({
   body: { fontSize: 17, lineHeight: 25 },
   note: { fontStyle: 'italic' },
   delete: { marginTop: 24 },
+  actions: { flexDirection: 'row', gap: 8 },
+  flex: { flex: 1 },
 });

@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -33,7 +34,10 @@ const CaptureContext = createContext<CaptureContextValue | null>(null);
 export function CaptureSessionProvider({ children }: { children: ReactNode }) {
   const [session, dispatch] = useReducer(captureReducer, undefined, () => createSession(newUuid()));
   const sessionRef = useRef(session);
-  sessionRef.current = session;
+  // Synced after each commit, before any event handler can run.
+  useLayoutEffect(() => {
+    sessionRef.current = session;
+  }, [session]);
   const committedRef = useRef(false);
 
   const reset = useCallback(() => {

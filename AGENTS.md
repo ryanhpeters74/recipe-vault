@@ -25,12 +25,13 @@ Run lint and typecheck before declaring any task done.
 
 ## Navigation & Routing
 
-- Use **Expo Router** for all navigation. Routes live in the root `app/` folder — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code in `src/` (`src/db`, `src/vision`, `src/schemas`, `src/components`, `src/lib`, `src/theme`), imported via the `@/` alias.
+- Use **Expo Router** for all navigation. Routes live in the root `app/` folder — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code in `src/` (`src/db`, `src/vision`, `src/schemas`, `src/components`, `src/lib`, `src/theme`, `src/capture`, `src/verify`, `src/export`), imported via the `@/` alias.
 
 ## Project rules (Hubertech RecipeVault)
 
 - All DB access goes through the `SqlDriver` in `src/db/driver.ts`. Never call expo-sqlite directly, and never use `withExclusiveTransactionAsync` (it runs on a second connection where foreign keys are off).
 - Vision payloads must pass `RecipeExtractionSchema` (Zod, strict). Never strip, coerce or default fields. Failures are typed errors, and the raw response is kept in `extraction_runs`.
+- Vision adapters (`src/vision/providers/*`) are pure request builders and response interpreters; all I/O, timeouts and Zod validation live in `src/vision/httpProvider.ts`. The proxy wire protocol is documented in `src/vision/providers/proxy.ts`. Every attempt is recorded via `extractAndRecord`.
 - API keys and proxy tokens live only in expo-secure-store (`src/vision/credentials.ts`), never in SQLite or exports.
 - Gestures use the react-native-gesture-handler 3 hook API (`usePanGesture`, `usePinchGesture`, `GestureDetector`) with `'worklet'` callbacks and `scheduleOnRN` from react-native-worklets. Do not use the legacy `Gesture.*` builders.
 - Scans: the original capture is never modified. `processed = crop(rotate(original, rotation), crop)`, where crop is in fractions (0–1) of the rotated image. Stored paths are relative (`src/lib/scanPaths.ts`).

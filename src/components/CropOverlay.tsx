@@ -58,12 +58,12 @@ export function CropOverlay({ previewUri, previewWidth, previewHeight, rotation,
   const dispH = useSharedValue(0);
 
   useEffect(() => {
-    rect.value = crop ?? FULL_RECT;
+    rect.set(crop ?? FULL_RECT);
   }, [crop, rect]);
 
   useEffect(() => {
-    dispW.value = fit.width;
-    dispH.value = fit.height;
+    dispW.set(fit.width);
+    dispH.set(fit.height);
   }, [fit.width, fit.height, dispW, dispH]);
 
   const pan = usePanGesture(
@@ -73,24 +73,24 @@ export function CropOverlay({ previewUri, previewWidth, previewHeight, rotation,
         onBegin: (e: PanGestureEvent) => {
           'worklet';
           if (dispW.value <= 0 || dispH.value <= 0) return;
-          start.value = rect.value;
-          handle.value = hitTest(
+          start.set(rect.value);
+          handle.set(hitTest(
             rect.value,
             e.x / dispW.value,
             e.y / dispH.value,
             HANDLE_TOLERANCE / dispW.value,
             HANDLE_TOLERANCE / dispH.value,
-          );
+          ));
         },
         onUpdate: (e: PanGestureActiveEvent) => {
           'worklet';
           if (handle.value === 'none' || dispW.value <= 0) return;
-          rect.value = applyDrag(start.value, handle.value, e.translationX / dispW.value, e.translationY / dispH.value);
+          rect.set(applyDrag(start.value, handle.value, e.translationX / dispW.value, e.translationY / dispH.value));
         },
         onFinalize: () => {
           'worklet';
           if (handle.value !== 'none') {
-            handle.value = 'none';
+            handle.set('none');
             scheduleOnRN(onChange, rect.value);
           }
         },

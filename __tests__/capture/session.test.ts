@@ -1,6 +1,8 @@
 import {
   captureReducer,
   CaptureSessionError,
+  currentExtraction,
+  pagesKey,
   createSession,
   isProcessedCurrent,
   MAX_PAGES,
@@ -62,7 +64,7 @@ describe('captureReducer', () => {
   });
 
   it('reset starts an empty session with a new draft id', () => {
-    expect(captureReducer(base, { type: 'reset', draftId: 'e' })).toEqual({ draftId: 'e', pages: [] });
+    expect(captureReducer(base, { type: 'reset', draftId: 'e' })).toEqual({ draftId: 'e', pages: [], extraction: null, runIds: [] });
   });
 });
 
@@ -92,5 +94,56 @@ describe('processed image freshness', () => {
       processed: { path: 'x', width: 1, height: 1, rotation: 0, crop: null },
     });
     expect(isProcessedCurrent(p)).toBe(true);
+  });
+});
+
+describe('extraction state', () => {
+  const extraction = {
+    title: 'Biscuits',
+    source_attribution: null,
+    servings: null,
+    prep_time_minutes: null,
+    cook_time_minutes: null,
+    ingredients: [],
+    steps: [{ order: 1, instruction: 'Bake.', confidence: 'high' as const }],
+    margin_notes: [],
+    uncertain_spans: [],
+  };
+  const processedPage = (id: string, path: string) =>
+    page(id, { processed: { path, width: 10, height: 10, rotation: 0, crop: null } });
+
+  it('starts empty and is cleared by reset', () => {
+    const s = createSession('d');
+    expect(s.extraction).toBeNull();
+    expect(s.runIds).toEqual([]);
+    const withRun = captureReducer(s, { type: 'extractionFailed', runId: 3 });
+    expect(captureReducer(withRun, { type: 'reset', draftId: 'e' })).toEqual(createSession('e'));
+  });
+
+  it('collects every run id, failed and successful, in order', () => {
+    let s = captureReducer(createSession('d'), { type: 'add', pages: [processedPage('a', 'scans/d/a-processed-1.jpg')] });
+    s = captureReducer(s, { type: 'extractionFailed', runId: 1 });
+    s = captureReducer(s, { type: 'extracted', runId: 2, data: extraction, pagesKey: pagesKey(s) });
+    expect(s.runIds).toEqual([1, 2]);
+    expect(currentExtraction(s)).toEqual(extraction);
+  });
+
+  it('goes stale when a page is edited, added, removed or reordered', () => {
+    let s = captureReducer(createSession('d'), {
+      type: 'add',
+      pages: [processedPage('a', 'scans/d/a-processed-1.jpg'), processedPage('b', 'scans/d/b-processed-1.jpg')],
+    });
+    s = captureReducer(s, { type: 'extracted', runId: 1, data: extraction, pagesKey: pagesKey(s) });
+    expect(currentExtraction(captureReducer(s, { type: 'move', id: 'b', delta: -1 }))).toBeNull();
+    expect(currentExtraction(captureReducer(s, { type: 'remove', id: 'b' }))).toBeNull();
+    expect(currentExtraction(captureReducer(s, { type: 'add', pages: [processedPage('c', 'scans/d/c-processed-1.jpg')] }))).toBeNull();
+    expect(currentExtraction(captureReducer(s, { type: 'edit', id: 'a', rotation: 90, crop: null }))).toBeNull();
+    const reprocessed = captureReducer(s, {
+      type: 'processed',
+      id: 'a',
+      processed: { path: 'scans/d/a-processed-2.jpg', width: 10, height: 10, rotation: 0, crop: null },
+    });
+    expect(currentExtraction(reprocessed)).toBeNull();
+    expect(currentExtraction(s)).toEqual(extraction);
   });
 });

@@ -1,25 +1,32 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useCaptureSession } from '@/capture/CaptureSessionProvider';
 import { isFullRect } from '@/capture/geometry';
-import { isProcessedCurrent } from '@/capture/session';
+import { currentExtraction, isProcessedCurrent } from '@/capture/session';
 import { deleteFiles, uriOf } from '@/capture/storage';
 import { Button } from '@/components/Button';
 import { RecipeVerifyEditor } from '@/components/verify/RecipeVerifyEditor';
 import { useDatabase } from '@/db/DatabaseProvider';
 import { createRecipe } from '@/db/recipesRepo';
+import { extractionToRecipeInput } from '@/lib/extractionToRecipe';
 import type { ImageInput, RecipeInput } from '@/schemas/recipe';
 import { useTheme } from '@/theme/useTheme';
-import { emptyDraft } from '@/verify/draft';
+import { draftFromInput, emptyDraft } from '@/verify/draft';
 
-/** Review a new recipe against its scans, then save it with its images. */
+/** Review a new recipe against its scans (seeded from the AI extraction if there is one), then save. */
 export default function NewRecipeReviewScreen() {
   const { colors } = useTheme();
   const db = useDatabase();
+  const { manual } = useLocalSearchParams<{ manual?: string }>();
   const { session, commit } = useCaptureSession();
-  // Phase 4 seeds this from the vision extraction; for now the user types it in.
-  const initialDraft = useMemo(() => emptyDraft(), []);
+  const extraction = manual === '1' ? null : currentExtraction(session);
+  // Seeded once per screen visit: later session changes must not reset the user's edits.
+  const initialDraft = useMemo(
+    () => (extraction ? draftFromInput(extractionToRecipeInput(extraction)) : emptyDraft()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const savedId = useRef<number | null>(null);
 
   const ready = session.pages.length > 0 && session.pages.every(isProcessedCurrent);
@@ -43,7 +50,8 @@ export default function NewRecipeReviewScreen() {
       rotation: p.rotation,
       crop: isFullRect(p.crop) ? null : p.crop,
     }));
-    const recipe = await createRecipe(db, input, images);
+    // Every attempt for this capture, failed ones included, is linked to the saved recipe.
+    const recipe = await createRecipe(db, input, images, { extractionRunIds: session.runIds });
     commit();
     // Editing previews are not part of the saved recipe.
     deleteFiles(session.pages.map((p) => p.previewPath));

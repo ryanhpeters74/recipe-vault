@@ -53,11 +53,11 @@ export function ZoomableImage({ uri, accessibilityLabel }: Props) {
       () => ({
         onActivate: (e: PinchGestureActiveEvent) => {
           'worklet';
-          startScale.value = scale.value;
-          startTx.value = tx.value;
-          startTy.value = ty.value;
-          focalX0.value = e.focalX - width.value / 2;
-          focalY0.value = e.focalY - height.value / 2;
+          startScale.set(scale.value);
+          startTx.set(tx.value);
+          startTy.set(ty.value);
+          focalX0.set(e.focalX - width.value / 2);
+          focalY0.set(e.focalY - height.value / 2);
         },
         onUpdate: (e: PinchGestureActiveEvent) => {
           'worklet';
@@ -66,9 +66,9 @@ export function ZoomableImage({ uri, accessibilityLabel }: Props) {
           const fx = e.focalX - width.value / 2;
           const fy = e.focalY - height.value / 2;
           // Keep the content point under the starting focal point under the fingers.
-          tx.value = clampTranslate(focalX0.value - (focalX0.value - startTx.value) * ratio + (fx - focalX0.value), s, width.value);
-          ty.value = clampTranslate(focalY0.value - (focalY0.value - startTy.value) * ratio + (fy - focalY0.value), s, height.value);
-          scale.value = s;
+          tx.set(clampTranslate(focalX0.value - (focalX0.value - startTx.value) * ratio + (fx - focalX0.value), s, width.value));
+          ty.set(clampTranslate(focalY0.value - (focalY0.value - startTy.value) * ratio + (fy - focalY0.value), s, height.value));
+          scale.set(s);
         },
       }),
       [scale, tx, ty, startScale, startTx, startTy, focalX0, focalY0, width, height],
@@ -81,13 +81,13 @@ export function ZoomableImage({ uri, accessibilityLabel }: Props) {
         maxPointers: 1,
         onActivate: () => {
           'worklet';
-          startTx.value = tx.value;
-          startTy.value = ty.value;
+          startTx.set(tx.value);
+          startTy.set(ty.value);
         },
         onUpdate: (e: PanGestureActiveEvent) => {
           'worklet';
-          tx.value = clampTranslate(startTx.value + e.translationX, scale.value, width.value);
-          ty.value = clampTranslate(startTy.value + e.translationY, scale.value, height.value);
+          tx.set(clampTranslate(startTx.value + e.translationX, scale.value, width.value));
+          ty.set(clampTranslate(startTy.value + e.translationY, scale.value, height.value));
         },
       }),
       [scale, tx, ty, startTx, startTy, width, height],
@@ -101,15 +101,15 @@ export function ZoomableImage({ uri, accessibilityLabel }: Props) {
         onActivate: (e: TapGestureEvent) => {
           'worklet';
           if (scale.value > 1.01) {
-            scale.value = withTiming(1);
-            tx.value = withTiming(0);
-            ty.value = withTiming(0);
+            scale.set(withTiming(1));
+            tx.set(withTiming(0));
+            ty.set(withTiming(0));
             return;
           }
           const s = DOUBLE_TAP_SCALE;
-          scale.value = withTiming(s);
-          tx.value = withTiming(clampTranslate(-(e.x - width.value / 2) * (s - 1), s, width.value));
-          ty.value = withTiming(clampTranslate(-(e.y - height.value / 2) * (s - 1), s, height.value));
+          scale.set(withTiming(s));
+          tx.set(withTiming(clampTranslate(-(e.x - width.value / 2) * (s - 1), s, width.value)));
+          ty.set(withTiming(clampTranslate(-(e.y - height.value / 2) * (s - 1), s, height.value)));
         },
       }),
       [scale, tx, ty, width, height],
@@ -123,8 +123,8 @@ export function ZoomableImage({ uri, accessibilityLabel }: Props) {
   }));
 
   const onLayout = (e: LayoutChangeEvent) => {
-    width.value = e.nativeEvent.layout.width;
-    height.value = e.nativeEvent.layout.height;
+    width.set(e.nativeEvent.layout.width);
+    height.set(e.nativeEvent.layout.height);
   };
 
   return (
