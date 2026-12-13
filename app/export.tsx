@@ -1,6 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { Segmented } from '@/components/Segmented';
 import { useDatabase } from '@/db/DatabaseProvider';
@@ -31,6 +32,7 @@ type Status = { state: 'idle' } | { state: 'working' } | { state: 'done'; text: 
 export default function ExportScreen() {
   const db = useDatabase();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { recipeId } = useLocalSearchParams<{ recipeId?: string }>();
   const scope: ExportRequest['scope'] =
     recipeId && /^\d+$/.test(recipeId) ? { kind: 'recipe', id: Number(recipeId) } : { kind: 'all' };
@@ -62,7 +64,7 @@ export default function ExportScreen() {
   return (
     <>
       <Stack.Screen options={{ title: scope.kind === 'all' ? 'Export cookbook' : 'Export recipe' }} />
-      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.content, { paddingBottom: 48 + insets.bottom }]}>
         <Text style={[styles.label, { color: colors.text }]}>Format</Text>
         <Segmented<ExportFormat>
           accessibilityLabel="Export format"

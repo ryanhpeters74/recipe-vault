@@ -1,6 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCaptureSession } from '@/capture/CaptureSessionProvider';
 import { renderProcessed } from '@/capture/imageOps';
 import { currentExtraction, isProcessedCurrent, pagesKey } from '@/capture/session';
@@ -30,6 +31,7 @@ type Extraction =
 /** Renders every page's final (rotated + cropped) image, then extracts or transcribes. */
 export default function SubmitScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const db = useDatabase();
   const { session, sessionRef, dispatch } = useCaptureSession();
   const [status, setStatus] = useState<Status>({ state: 'processing', done: 0, total: 0 });
@@ -109,7 +111,7 @@ export default function SubmitScreen() {
   const busy = extraction.state === 'running';
 
   return (
-    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+    <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.content, { paddingBottom: 48 + insets.bottom }]}>
       <Text style={[styles.heading, { color: colors.text }]}>
         {session.pages.length} page{session.pages.length === 1 ? '' : 's'}
       </Text>

@@ -2,6 +2,7 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { MultiplierPicker, parseMultiplier, ScaledIngredients } from '@/components/ScaledIngredients';
 import { Segmented } from '@/components/Segmented';
@@ -10,6 +11,7 @@ import type { Recipe } from '@/db/types';
 import { useRecipe } from '@/db/useRecipe';
 import { scaleServings, type Multiplier } from '@/lib/quantity';
 import { useTheme } from '@/theme/useTheme';
+import { BOTTOM_CLEARANCE } from '@/theme/layout';
 
 /** Hands-busy kitchen view: screen stays on, large type, one step at a time. */
 export default function CookModeScreen() {
@@ -24,6 +26,7 @@ type CookSection = 'ingredients' | 'steps';
 
 function CookMode({ recipe, initialFactor }: { recipe: Recipe; initialFactor: Multiplier }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [view, setView] = useState<CookSection>('ingredients');
   const [factor, setFactor] = useState<Multiplier>(initialFactor);
   const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
@@ -43,7 +46,17 @@ function CookMode({ recipe, initialFactor }: { recipe: Recipe; initialFactor: Mu
   return (
     <>
       <Stack.Screen options={{ title: recipe.title }} />
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.container,
+          {
+            backgroundColor: colors.background,
+            paddingBottom: BOTTOM_CLEARANCE + insets.bottom,
+            paddingLeft: 16 + insets.left,
+            paddingRight: 16 + insets.right,
+          },
+        ]}
+      >
         <Segmented<CookSection>
           large
           accessibilityLabel="Cook Mode section"

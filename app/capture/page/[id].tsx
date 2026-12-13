@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCaptureSession } from '@/capture/CaptureSessionProvider';
 import {
   isFullRect,
@@ -15,10 +16,12 @@ import { uriOf } from '@/capture/storage';
 import { Button } from '@/components/Button';
 import { CropOverlay } from '@/components/CropOverlay';
 import { useTheme } from '@/theme/useTheme';
+import { BOTTOM_CLEARANCE } from '@/theme/layout';
 
 /** Crop and rotate one page. Changes apply only on "Done". */
 export default function PageEditorScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session, dispatch } = useCaptureSession();
   const index = session.pages.findIndex((p) => p.id === id);
@@ -49,7 +52,17 @@ export default function PageEditorScreen() {
   };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View
+      style={[
+        styles.root,
+        {
+          backgroundColor: colors.background,
+          paddingBottom: BOTTOM_CLEARANCE + insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
       <Text style={[styles.title, { color: colors.textMuted }]}>
         Page {index + 1} of {session.pages.length}
       </Text>
@@ -77,7 +90,7 @@ export default function PageEditorScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingBottom: 12 },
+  root: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   title: { textAlign: 'center', paddingVertical: 6 },
   editor: { flex: 1 },

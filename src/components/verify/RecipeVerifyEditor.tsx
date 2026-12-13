@@ -1,6 +1,7 @@
-import { useNavigation, usePreventRemove } from 'expo-router';
-import { useMemo, useReducer, useRef, useState } from 'react';
+import { usePreventRemove } from 'expo-router';
+import { useMemo, useReducer, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button } from '@/components/Button';
 import { PageStrip } from '@/components/PageStrip';
 import { ZoomableImage } from '@/components/ZoomableImage';
@@ -17,6 +18,7 @@ import {
   type TopDraftField,
 } from '@/verify/draft';
 import { useTheme } from '@/theme/useTheme';
+import { BOTTOM_CLEARANCE } from '@/theme/layout';
 import { ConfidenceField } from './ConfidenceField';
 import { Field } from './Field';
 import { IngredientRow, NoteRow, StepRow } from './RowEditors';
@@ -46,7 +48,7 @@ interface Props {
  */
 export function RecipeVerifyEditor({ initialDraft, pages, saveLabel, onSave, onSaved }: Props) {
   const { colors } = useTheme();
-  const navigation = useNavigation();
+  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
 
@@ -55,26 +57,32 @@ export function RecipeVerifyEditor({ initialDraft, pages, saveLabel, onSave, onS
   const [pageIndex, setPageIndex] = useState(0);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [tagText, setTagText] = useState(initialDraft.tags.join(', '));
 
   const page = pages[Math.min(pageIndex, pages.length - 1)];
   const summary = reviewSummary(draft);
 
-  // Unsaved-changes guard. After a successful save, leaving is allowed without asking.
-  const allowLeaveRef = useRef(false);
+  // Unsaved-changes guard, off once the recipe is saved (or the edits are discarded).
+  // A blocked action is let through with repeat(), which lifts the guard first:
+  // dispatching data.action directly is blocked again and loops, freezing the app.
+  const [left, setLeft] = useState(false);
   const [initialJson] = useState(() => JSON.stringify(initialDraft));
   const dirty = useMemo(
     () => JSON.stringify(draft) !== initialJson || tagText !== initialDraft.tags.join(', '),
     [draft, initialJson, tagText, initialDraft.tags],
   );
-  usePreventRemove(dirty, ({ data }) => {
-    if (allowLeaveRef.current) {
-      navigation.dispatch(data.action);
-      return;
-    }
+  const disableLeaveGuard = usePreventRemove(dirty && !left, ({ repeat }) => {
     Alert.alert('Discard changes?', 'Your edits to this recipe have not been saved.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.dispatch(data.action) },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => {
+          setLeft(true);
+          repeat();
+        },
+      },
     ]);
   });
 
@@ -100,15 +108,29 @@ export function RecipeVerifyEditor({ initialDraft, pages, saveLabel, onSave, onS
       return;
     }
     setErrors({});
+    setSaveError(null);
     setSaving(true);
+    let saved = false;
     try {
       await onSave(result.input);
-      allowLeaveRef.current = true;
-      onSaved();
+      saved = true;
     } catch (e) {
-      Alert.alert('Could not save', e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setSaveError(message);
+      Alert.alert('Could not save', message);
     } finally {
       setSaving(false);
+    }
+    if (saved) {
+      // Saved: leaving must not ask. Lift the guard before navigating away.
+      setLeft(true);
+      disableLeaveGuard();
+      try {
+        onSaved();
+      } catch (e) {
+        // The recipe is already saved; only leaving the screen failed.
+        Alert.alert('Saved, but could not open it', e instanceof Error ? e.message : String(e));
+      }
     }
   };
 
@@ -221,12 +243,27 @@ export function RecipeVerifyEditor({ initialDraft, pages, saveLabel, onSave, onS
 
       <UncertainSpansPanel draft={draft} dispatch={dispatch} />
 
+      {saveError ? (
+        <Text style={{ color: colors.confidenceLow }} accessibilityRole="alert" selectable>
+          Could not save: {saveError}
+        </Text>
+      ) : null}
       <Button label={saving ? 'Saving…' : saveLabel} onPress={save} disabled={saving} />
     </ScrollView>
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
+    <View
+      style={[
+        styles.root,
+        {
+          backgroundColor: colors.background,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
       <View style={[styles.modes, { borderColor: colors.border }]} accessibilityRole="tablist">
         {(['split', 'scan', 'fields'] as const).map((m) => (
           <Pressable
@@ -290,7 +327,7 @@ const styles = StyleSheet.create({
   stripOverlay: { opacity: 0.95 },
   center: { alignItems: 'center', justifyContent: 'center' },
   fieldsPane: { flex: 1 },
-  fieldsContent: { padding: 12, gap: 12, paddingBottom: 48 },
+  fieldsContent: { padding: 12, gap: 12, paddingBottom: 48 + BOTTOM_CLEARANCE },
   summary: { borderRadius: 10, padding: 10, borderWidth: StyleSheet.hairlineWidth },
   line: { flexDirection: 'row', gap: 8 },
   flex1: { flex: 1 },

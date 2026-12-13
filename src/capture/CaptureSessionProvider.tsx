@@ -6,6 +6,7 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
   type Dispatch,
   type ReactNode,
 } from 'react';
@@ -20,6 +21,8 @@ interface CaptureContextValue {
   sessionRef: { readonly current: CaptureSession };
   /** True once the pages were saved into a recipe: leaving must not delete them. */
   committedRef: { readonly current: boolean };
+  /** Same as committedRef, as state, so leave guards switch off once the recipe is saved. */
+  committed: boolean;
   /** Starts a fresh capture unless one with unsaved pages is in progress. */
   ensureFresh(): void;
   /** Deletes this capture's files and starts over. */
@@ -39,9 +42,11 @@ export function CaptureSessionProvider({ children }: { children: ReactNode }) {
     sessionRef.current = session;
   }, [session]);
   const committedRef = useRef(false);
+  const [committed, setCommitted] = useState(false);
 
   const reset = useCallback(() => {
     committedRef.current = false;
+    setCommitted(false);
     dispatch({ type: 'reset', draftId: newUuid() });
   }, []);
 
@@ -56,11 +61,12 @@ export function CaptureSessionProvider({ children }: { children: ReactNode }) {
 
   const commit = useCallback(() => {
     committedRef.current = true;
+    setCommitted(true);
   }, []);
 
   const value = useMemo(
-    () => ({ session, dispatch, sessionRef, committedRef, ensureFresh, discard, commit }),
-    [session, ensureFresh, discard, commit],
+    () => ({ session, dispatch, sessionRef, committedRef, committed, ensureFresh, discard, commit }),
+    [session, committed, ensureFresh, discard, commit],
   );
   return <CaptureContext.Provider value={value}>{children}</CaptureContext.Provider>;
 }

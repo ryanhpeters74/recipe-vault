@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { deleteScanFiles, uriOf } from '@/capture/storage';
 import { Button } from '@/components/Button';
 import { MultiplierPicker, ScaledIngredients } from '@/components/ScaledIngredients';
@@ -22,6 +23,7 @@ export default function RecipeScreen() {
 
 function RecipeDetail({ recipe }: { recipe: Recipe }) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const db = useDatabase();
   const [factor, setFactor] = useState<Multiplier>(1);
   const openIssues =
@@ -60,7 +62,7 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
   return (
     <>
       <Stack.Screen options={{ title: recipe.title }} />
-      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
+      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={[styles.content, { paddingBottom: 48 + insets.bottom }]}>
         <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">
           {recipe.title}
         </Text>
@@ -163,7 +165,7 @@ function RecipeDetail({ recipe }: { recipe: Recipe }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 10, paddingBottom: 48 },
+  content: { padding: 16, gap: 10 },
   title: { fontSize: 26, fontWeight: '700' },
   byline: { fontSize: 15, fontStyle: 'italic' },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

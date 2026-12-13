@@ -1,8 +1,9 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { router, useFocusEffect, useNavigation, usePreventRemove } from 'expo-router';
+import { router, useFocusEffect, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCaptureSession } from '@/capture/CaptureSessionProvider';
 import { makePreview } from '@/capture/imageOps';
 import { MAX_PAGES, type CapturePage } from '@/capture/session';
@@ -12,11 +13,12 @@ import { PageStrip } from '@/components/PageStrip';
 import { newUuid } from '@/lib/ids';
 import { previewPath } from '@/lib/scanPaths';
 import { useTheme } from '@/theme/useTheme';
+import { BOTTOM_CLEARANCE } from '@/theme/layout';
 
 export default function CaptureScreen() {
   const { colors } = useTheme();
-  const navigation = useNavigation();
-  const { session, sessionRef, committedRef, dispatch, ensureFresh, discard } = useCaptureSession();
+  const insets = useSafeAreaInsets();
+  const { session, sessionRef, committedRef, committed, dispatch, ensureFresh, discard } = useCaptureSession();
   const [permission, requestPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -35,10 +37,12 @@ export default function CaptureScreen() {
   );
 
   // Leaving with unsaved pages asks first, then deletes their files. After a save the
-  // pages belong to the recipe (committed), so leaving is allowed without asking.
-  usePreventRemove(session.pages.length > 0, ({ data }) => {
+  // pages belong to the recipe (committed), so the guard is off. To let a blocked action
+  // through, call repeat(): it lifts the guard first. Dispatching data.action directly
+  // would be blocked again and loop.
+  usePreventRemove(session.pages.length > 0 && !committed, ({ repeat }) => {
     if (committedRef.current) {
-      navigation.dispatch(data.action);
+      repeat();
       return;
     }
     const n = sessionRef.current.pages.length;
@@ -49,7 +53,7 @@ export default function CaptureScreen() {
         style: 'destructive',
         onPress: () => {
           discard();
-          navigation.dispatch(data.action);
+          repeat();
         },
       },
     ]);
@@ -179,7 +183,16 @@ export default function CaptureScreen() {
         </Text>
       )}
 
-      <View style={styles.actions}>
+      <View
+        style={[
+          styles.actions,
+          {
+            paddingBottom: BOTTOM_CLEARANCE + insets.bottom,
+            paddingLeft: 12 + insets.left,
+            paddingRight: 12 + insets.right,
+          },
+        ]}
+      >
         <Button
           variant="secondary"
           label="Library"
